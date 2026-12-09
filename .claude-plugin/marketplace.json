@@ -1,0 +1,14 @@
+{
+  "name": "mobile-app-skills",
+  "owner": { "name": "DK Digital Studios", "url": "https://github.com/dimeloper" },
+  "metadata": { "description": "Claude Code skills for shipping and marketing mobile apps." },
+  "plugins": [
+    {
+      "name": "mobile-app-skills",
+      "description": "Skills for mobile app store work: editorial App Store and Google Play screenshot sets.",
+      "source": "./",
+      "strict": false,
+      "skills": ["./skills/editorial-store-screenshots"]
+    }
+  ]
+}
