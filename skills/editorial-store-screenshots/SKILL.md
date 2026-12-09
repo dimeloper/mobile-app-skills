@@ -1,6 +1,6 @@
 ---
 name: editorial-store-screenshots
-description: Rework a plain App Store or Google Play screenshot set (flat background, small centred caption, one straight phone per panel) into an editorial strip - alternating colour panels, large two-voice headlines, tilted and shared phones, UI cards lifted out of the device, every panel filled. Use when asked to redesign store screenshots, make a listing more appealing or "pop", build a panoramic or connected screenshot set, or produce a variant for a Product Page Optimization or Play listing experiment. Produces a brief, a rendered strip and per-panel PNGs. It does not capture the app (native-app-capture), scaffold the editor (app-store-screenshots) or write listing text (aso).
+description: Rework a plain App Store or Google Play screenshot set (flat background, small centred caption, one straight phone per panel) into an editorial strip - alternating colour panels, large two-voice headlines, tilted and shared phones, UI cards lifted out of the device, every panel filled. Use when asked to redesign store screenshots, make a listing more appealing or "pop", build a panoramic or connected screenshot set, or produce a variant for a Product Page Optimization or Play listing experiment. Produces a brief, a rendered strip and per-panel PNGs. It does not capture the app (store-capture), scaffold the editor (app-store-screenshots) or write listing text (aso).
 ---
 
 # Editorial store screenshots
@@ -21,7 +21,7 @@ anything ships.
    platform-only features) beat this skill.
 2. Find the real captures. Real UI only: every phone and every lifted card is a
    crop of an actual capture. If a claim has no capture, list it as "needs
-   capture" and hand it to whatever captures the app (`native-app-capture` if
+   capture" and hand it to whatever captures the app (`store-capture` if
    you have it, or a simulator run with `xcrun simctl io` or Maestro). Never
    draw or generate a screen.
 3. Read the brand tokens from the app's theme file, not from memory.
