@@ -3,9 +3,48 @@
 Claude Code skills I use to ship and market my own mobile apps. Each skill lives in `skills/<name>/` with a
 `SKILL.md` and whatever files it needs.
 
-| Skill | What it does |
-| --- | --- |
-| [editorial-store-screenshots](skills/editorial-store-screenshots/SKILL.md) | Turns a plain App Store or Google Play screenshot set into an editorial strip. |
+| | Skill | What it does |
+| --- | --- | --- |
+| <img src="docs/icons/store-capture.png" width="56" alt=""> | [store-capture](skills/store-capture/SKILL.md) | Captures real, localised store screenshots and recordings on devices that belong to one app. |
+| <img src="docs/icons/editorial-store-screenshots.png" width="56" alt=""> | [editorial-store-screenshots](skills/editorial-store-screenshots/SKILL.md) | Turns a plain App Store or Google Play screenshot set into an editorial strip. |
+| <img src="docs/icons/app-promo-video.png" width="56" alt=""> | [app-promo-video](skills/app-promo-video/SKILL.md) | Builds reels, App Store previews and UGC-style ads from real captures, behind a QA gate on the encoded file. |
+| <img src="docs/icons/expo-live-activities.png" width="56" alt=""> | [expo-live-activities](skills/expo-live-activities/SKILL.md) | Adds Live Activities, widgets and an Apple Watch app to an Expo app, and keeps them right across devices. |
+
+## How the skills fit together
+
+```mermaid
+flowchart LR
+    LA["expo-live-activities<br/>build the feature"] -.-> APP(("the app"))
+    APP --> CAP["store-capture<br/>real captures, every locale"]
+    CAP --> ED["editorial-store-screenshots<br/>the store set"]
+    CAP --> VID["app-promo-video<br/>reels and app previews"]
+    ED -- "headlines and story" --> VID
+```
+
+Three skills run in order on marketing work: capture the app, build the screenshot set, cut the video. Both the set
+and the video use the same captures, so a screen looks the same on the listing and in the ad. The fourth skill sits
+on the build side: it is about the app itself, and what it builds (a Lock Screen card, a widget) is often what the
+other three end up showing.
+
+## store-capture
+
+A store screenshot is evidence, and most capture defects are invisible while you take the shot: another app's Live
+Activity in the Dynamic Island, last night's data on a clone, an English status bar over a Greek app. The skill gives
+Claude the checks that catch them first:
+
+1. **A device per app.** Simulators and emulators created for this app alone, resolved by name on every run. Android
+   serials change after a restart, so the skill resolves them from the AVD name.
+2. **Seeded demo state.** Demo data on the device or a capture account, never production, with a frozen reference
+   date and a relaunch after every seed.
+3. **Capture-only states behind a build-time flag.** A co-parent on the board or a paid plan comes from a flag that
+   only the local capture build sets, rendering the real component.
+4. **The device's own language.** Each locale switches the simulator's system language and reboots it, so the status
+   bar and keyboard match the app. Published offscreen renders use a fixed locale instead.
+5. **9:41, full signal, full battery** on iOS and Android.
+6. **The smallest device in the longest locale** before anything ships.
+
+It hands full-device captures to `editorial-store-screenshots` and recordings to `app-promo-video`. Needs Xcode
+for iOS and the Android SDK for Android.
 
 ## editorial-store-screenshots
 
@@ -48,6 +87,74 @@ Claude edits the layout from there.
 
 Rendering needs Chrome or Chromium and ImageMagick 7.
 
+### Neighbouring skills
+
+The editorial skill does one job and leaves three neighbouring jobs to other skills. It works without them.
+
+| Job | Skill | Notes |
+| --- | --- | --- |
+| Capture the app | [store-capture](skills/store-capture/SKILL.md) | In this repo. Any real capture works too: `xcrun simctl io <udid> screenshot`, Maestro, or a device. |
+| Scaffold a screenshot editor | [app-store-screenshots](https://github.com/ParthJadhav/app-store-screenshots) | A Next.js editor with device frames and export sizes. Use it when you want a GUI. This skill works on a plain HTML stage instead. |
+| Audit the listing text | `aso` from [marketingskills](https://github.com/coreyhaines31/marketingskills) | Title, subtitle, keywords and description. The headlines in the artwork should agree with them. |
+
+Headline copy also goes through [no-ai-slop](https://github.com/petergyang/no-ai-slop) before it ships, if you
+have it installed.
+
+## app-promo-video
+
+Composing a promo cut is the easy part. The defects that cost days came from three places: the wrong asset in the
+device, copy fighting the cut, and nobody looking at the encoded file. The skill covers the whole path from brief to
+delivery:
+
+1. **One role, one promise.** A launch introduction, a feature demo, a use-case story or an update, decided before any
+   concept, with every feature checked against the current build.
+2. **The right format first.** App Store previews are 886 x 1920 on current iPhones and may not show a device frame;
+   the Google Play preview is a YouTube link; social safe zones stay provisional until measured on a real phone.
+3. **Real captures, retimed.** Full-device masters only, and simulator recordings put on a constant frame rate before
+   any cut point is chosen, because simctl's timestamps place the same frame in different spots in different tools.
+4. **Registry device chrome.** Phones come from the HyperFrames registry, zoomed as a whole and never rotated in 3D.
+5. **A fail-closed QA gate on the mp4.** Frames extracted at every cut, hold and both sides of every jump, read one by
+   one, and scored against a fail list: letterboxed screens, stacked headlines, ghosted UI, a hidden status bar, copy
+   over the device, safe-zone hits, a framed App Store preview. No script signs a review.
+6. **Store delivery that processes.** A full-bleed preview with a silent stereo track at High@4.0 and a constant 11
+   Mbps, read back from App Store Connect, and a cover frame chosen after the opening settles.
+
+A reference on AI UGC ads covers the format that worked for BabyTrack+: lifestyle b-roll under a first-person voiceover,
+with the real app cut in as phone-shaped inserts and no generated screen anywhere.
+
+Prerequisites: [HyperFrames](https://github.com/heygen-com/hyperframes) for composing and rendering, and ffmpeg.
+[/brag](https://github.com/latent-spaces/brag) is optional; its launch videos go through the same QA gate.
+
+## expo-live-activities
+
+A Live Activity, a widget and a Watch complication each run in another process, on the system's schedule, often when
+your JavaScript is not running at all. The skill is built from the bugs BabyTrack+ shipped and fixed in its "Asleep
+now" Live Activity, which runs on both parents' phones:
+
+```mermaid
+flowchart LR
+    S["start in the app<br/>(foreground only)"] --> P["push-to-start on the<br/>co-parent's phone"]
+    P --> U["update by push<br/>to every token"]
+    U --> R["replace before<br/>iOS ends it at 8 h"]
+    R --> U
+    U --> E["end with a final state<br/>(two-tap button or push)"]
+```
+
+- **Pick the route.** `expo-widgets` for display-only widgets and activities written in React;
+  [`@bacons/apple-targets`](https://github.com/EvanBacon/expo-apple-targets) plus a local Expo module when you need
+  Lock Screen buttons that change data, a shared database or a Watch app.
+- **The lifecycle.** Start before any slow work, one activity per record, tokens reported and replaced, push-to-start
+  sent straight to APNs and held until the new token arrives, renewal before the 8-hour limit, a static view once
+  stale.
+- **Actions on labelled buttons.** A `LiveActivityIntent` button that needs two taps to end something, because the
+  Lock Screen runs it without unlocking.
+- **Widgets and Watch.** App Group storage shared safely between processes, JSON decoded field by field, timelines
+  that tick without reloads, and WatchConnectivity channels picked by the delivery guarantee they give, with a native
+  delegate that receives data when JS is not running.
+
+Swift and TypeScript references show the attributes type, the start, renew and end calls, the intent, the Lock Screen
+view and an APNs sender with no dependencies.
+
 ## Install
 
 Pick one.
@@ -59,34 +166,27 @@ Pick one.
 /plugin install mobile-app-skills@mobile-app-skills
 ```
 
-**skills CLI.** Works with Claude Code and other agents:
+The plugin installs all four skills.
+
+**skills CLI.** Works with Claude Code and other agents. Name the skills you want:
 
 ```bash
+npx skills add dimeloper/mobile-app-skills --skill store-capture
 npx skills add dimeloper/mobile-app-skills --skill editorial-store-screenshots
+npx skills add dimeloper/mobile-app-skills --skill app-promo-video
+npx skills add dimeloper/mobile-app-skills --skill expo-live-activities
 ```
 
-**By hand.** Copy the skill folder into your personal skills:
+**By hand.** Copy the skill folders into your personal skills:
 
 ```bash
 git clone https://github.com/dimeloper/mobile-app-skills.git
-cp -R mobile-app-skills/skills/editorial-store-screenshots ~/.claude/skills/
+mkdir -p "$HOME/.claude/skills"
+cp -R mobile-app-skills/skills/* "$HOME/.claude/skills/"
 ```
 
-Then ask for it in plain words: "redesign our App Store screenshots", "make the listing pop", "build a panoramic
-screenshot set", "make a variant for a PPO test".
-
-## Companion skills
-
-This skill does one job. It leaves three neighbouring jobs to other skills, and works without them.
-
-| Job | Skill | Notes |
-| --- | --- | --- |
-| Capture the app | `native-app-capture` | My own capture skill, not published. Any real capture works: `xcrun simctl io booted screenshot`, Maestro, or a device. |
-| Scaffold a screenshot editor | [app-store-screenshots](https://github.com/ParthJadhav/app-store-screenshots) | A Next.js editor with device frames and export sizes. Use it when you want a GUI. This skill works on a plain HTML stage instead. |
-| Audit the listing text | `aso` from [marketingskills](https://github.com/coreyhaines31/marketingskills) | Title, subtitle, keywords and description. The headlines in the artwork should agree with them. |
-
-Headline copy also goes through [no-ai-slop](https://github.com/petergyang/no-ai-slop) before it ships, if you
-have it installed.
+Then ask in plain words: "take the store screenshots in every language", "redesign our App Store screenshots",
+"make a 30-second App Store preview", "add a Live Activity for the running timer".
 
 ## License
 
