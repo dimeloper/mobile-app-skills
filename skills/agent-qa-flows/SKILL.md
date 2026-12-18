@@ -93,15 +93,31 @@ emulator and opens it, with an optional sign-in.
 It erases app data, so it refuses anything that is not an emulator, and it
 refuses a build that it cannot recognise as a test build:
 
-- `BUILD=staging` (the default) looks inside the installed app for your staging
-  host and refuses if it finds the production host.
-- `BUILD=dev` accepts a debuggable build that loads its code from a local dev
-  server. The script cannot see which backend that code calls. Check this
-  yourself before the first run.
+- `BUILD=staging` (the default) looks inside the installed app.
+- `BUILD=dev` takes a debuggable build that loads its code from a local dev
+  server, and looks inside the code that server sends.
+
+Both need your test host in there and refuse if they find the production host.
+With no staging server, a backend on your own computer works: run it, name it in
+the build's environment file, and list its port in `REVERSE_PORTS`.
 
 Fill in the values at the top of the script, then try both refusals before the
 first real run: a made-up phone serial, and an emulator with the production
 build.
+
+Clearing the app does not clear the server. If a flow creates data in an account,
+reset that account before each run too, with a seed script that deletes and
+recreates only the test account's data.
+
+A development build can put its own tools in the tester's way. Handle them before
+the tester starts, or write them into the app facts:
+
+- A developer menu can open over the first screen after the app is cleared. Close
+  it in the sign-in flow.
+- A floating tools button can cover a button of the app.
+- Opening it from the launcher can start the development tool instead of the app.
+  The script writes a `restart` command next to `device` for this.
+- Changing the code while a tester works reloads the app under them.
 
 If a flow needs a sign-in, use a demo account made for tests, with one account
 per flow that runs at the same time. Keep the password out of the flow, the app

@@ -177,9 +177,9 @@ The template folder has the tester instructions, an app facts file, an example f
 plain text in the style of Expo's [QA Swarm](https://docs.expo.dev/agentic-workflows/qa-swarm/), and run locally
 without it.
 
-You need an Android emulator with a staging or development build, and [Maestro](https://maestro.mobile.dev) if a
-flow needs a sign-in. On iOS you need your own reset script. Purchases, push and Google or Apple sign-in still need a
-person with a phone.
+You need an Android emulator with a staging build, or a development build that calls a test server. If a flow needs a
+sign-in, you also need [Maestro](https://maestro.mobile.dev). On iOS you need your own reset script. Purchases, push and
+Google or Apple sign-in still need a person with a phone.
 
 ## Install
 

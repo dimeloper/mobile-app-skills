@@ -33,6 +33,8 @@ The flow, the app facts and your evidence folder come with these rules.
   ./device shell input tap 540 1200
   ```
 
+- When a step says to close the app completely and open it again, run `./restart`.
+  Opening it from the launcher can start a development tool instead of the app.
 - Write scripts and temporary files only into your evidence folder. Other testers
   can be working at the same time.
 - If the screen changes without your input, stop and write FAIL with the reason

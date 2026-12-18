@@ -4,11 +4,14 @@
 #
 # BUILD=staging (default): the installed app must contain STAGING_MARKER and must not
 #   contain PRODUCTION_MARKER.
-# BUILD=dev: the installed app must be debuggable. It loads its code from a dev server on
-#   DEV_PORT. This script cannot see which backend that code calls, so check it yourself.
-# OPEN_URL: optional deep link to open instead of the launcher, e.g. a dev client's URL.
-# LOGIN_FLOW: optional Maestro flow that signs in. It has to start with launchApp and can use
-#   ${MAESTRO_QA_EMAIL} and ${MAESTRO_QA_PASSWORD}. Set QA_EMAIL and QA_PASSWORD_FILE with it.
+# BUILD=dev: the installed app must be debuggable. Its code comes from a dev server on
+#   DEV_PORT, so the two markers are checked in the bundle that server sends (DEV_BUNDLE_URL).
+# REVERSE_PORTS: ports on this computer that the app reaches as localhost, such as a local
+#   backend: "54321 9000". DEV_PORT is added by itself.
+# OPEN_URL: deep link to open instead of the launcher, e.g. a dev client's URL.
+# LOGIN_FLOW: optional Maestro flow that signs in. It runs after the app was opened, so it
+#   must not use launchApp. It can use ${MAESTRO_QA_EMAIL} and ${MAESTRO_QA_PASSWORD}. Set
+#   QA_EMAIL and QA_PASSWORD_FILE with it.
 set -euo pipefail
 
 APP="${APP:-com.example.myapp}"
@@ -17,6 +20,9 @@ BUNDLE="${BUNDLE:-assets/index.android.bundle}" # React Native. Flutter: lib/arm
 STAGING_MARKER="${STAGING_MARKER:-https://api.staging.example.com}"
 PRODUCTION_MARKER="${PRODUCTION_MARKER:-https://api.example.com}"
 DEV_PORT="${DEV_PORT:-8081}"
+# React Native with Metro. The entry differs per project, see the URL in Metro's output.
+DEV_BUNDLE_URL="${DEV_BUNDLE_URL:-http://localhost:$DEV_PORT/index.bundle?platform=android&dev=true}"
+REVERSE_PORTS="${REVERSE_PORTS:-}"
 OPEN_URL="${OPEN_URL:-}"
 LOGIN_FLOW="${LOGIN_FLOW:-}"
 MAESTRO="${MAESTRO_BIN:-maestro}"
@@ -45,18 +51,19 @@ case "$BUILD" in
     device pull "$APK" "$WORK/base.apk" >/dev/null 2>&1 || refuse "could not read the installed app."
     unzip -p "$WORK/base.apk" "$BUNDLE" >"$WORK/bundle" 2>/dev/null ||
       refuse "$BUNDLE is not in the installed app."
-    grep -qaF -- "$STAGING_MARKER" "$WORK/bundle" || refuse "the installed app is not a staging build."
-    if grep -qaF -- "$PRODUCTION_MARKER" "$WORK/bundle"; then
-      refuse "the installed app also names the production server."
-    fi
     ;;
   dev)
     device shell dumpsys package "$APP" >"$WORK/package"
     grep -qE '^ *(pkgF|f)lags=\[.* DEBUGGABLE ' "$WORK/package" || refuse "the installed app is not a debuggable build."
     nc -z localhost "$DEV_PORT" 2>/dev/null || refuse "no dev server is listening on port $DEV_PORT."
+    curl -sf "$DEV_BUNDLE_URL" -o "$WORK/bundle" || refuse "could not read $DEV_BUNDLE_URL."
     ;;
   *) refuse "BUILD is '$BUILD', use staging or dev." ;;
 esac
+grep -qaF -- "$STAGING_MARKER" "$WORK/bundle" || refuse "the app does not name the test server."
+if grep -qaF -- "$PRODUCTION_MARKER" "$WORK/bundle"; then
+  refuse "the app names the production server."
+fi
 
 # 3. Clear the app, then open it or sign in.
 if [ -n "$LOGIN_FLOW" ]; then
@@ -67,7 +74,20 @@ if [ -n "$LOGIN_FLOW" ]; then
 fi
 clear_app() { device shell pm clear "$APP" | grep -q Success || refuse "could not clear $APP."; }
 clear_app
-[ "$BUILD" = dev ] && device reverse "tcp:$DEV_PORT" "tcp:$DEV_PORT" >/dev/null
+[ "$BUILD" = dev ] && REVERSE_PORTS="$DEV_PORT $REVERSE_PORTS"
+for port in $REVERSE_PORTS; do device reverse "tcp:$port" "tcp:$port" >/dev/null; done
+if [ -n "$OPEN_URL" ]; then
+  START="am start -W -a android.intent.action.VIEW -d '$OPEN_URL' $APP"
+else
+  ACTIVITY="$(device shell cmd package resolve-activity --brief -c android.intent.category.LAUNCHER "$APP" | tr -d '\r' | tail -1)"
+  START="am start -W -n '$ACTIVITY'"
+fi
+# am start can report an error and still exit 0, so read what it says as well.
+if ! device shell "$START" >"$WORK/start" 2>&1 || grep -q '^Error' "$WORK/start"; then
+  echo "The app was cleared but did not open:" >&2
+  cat "$WORK/start" >&2
+  exit 1
+fi
 if [ -n "$LOGIN_FLOW" ]; then
   # Maestro writes typed text, the password included, into its debug output. That goes to
   # the folder deleted on exit.
@@ -77,24 +97,13 @@ if [ -n "$LOGIN_FLOW" ]; then
     echo "Sign-in failed. Run the login flow by hand with a throwaway password to see why." >&2
     exit 1
   fi
-else
-  if [ -n "$OPEN_URL" ]; then
-    START="am start -W -a android.intent.action.VIEW -d '$OPEN_URL' $APP"
-  else
-    ACTIVITY="$(device shell cmd package resolve-activity --brief -c android.intent.category.LAUNCHER "$APP" | tr -d '\r' | tail -1)"
-    START="am start -W -n '$ACTIVITY'"
-  fi
-  # am start can report an error and still exit 0, so read what it says as well.
-  if ! device shell "$START" >"$WORK/start" 2>&1 || grep -q '^Error' "$WORK/start"; then
-    echo "The app was cleared but did not open:" >&2
-    cat "$WORK/start" >&2
-    exit 1
-  fi
 fi
 
-# 4. Give the tester a command that reaches this emulator only.
+# 4. Give the tester commands that reach this emulator only.
 mkdir -p "$EVIDENCE"
 EVIDENCE="$(cd "$EVIDENCE" && pwd)"
 printf '#!/bin/sh\nexec "%s" -s "%s" "$@"\n' "$ADB" "$SERIAL" >"$EVIDENCE/device"
-chmod +x "$EVIDENCE/device"
-echo "Ready: $APP on $SERIAL, device command: $EVIDENCE/device"
+printf '#!/bin/sh\n"%s" -s "%s" shell am force-stop "%s"\nexec "%s" -s "%s" shell "%s"\n' \
+  "$ADB" "$SERIAL" "$APP" "$ADB" "$SERIAL" "$START" >"$EVIDENCE/restart"
+chmod +x "$EVIDENCE/device" "$EVIDENCE/restart"
+echo "Ready: $APP on $SERIAL, commands: $EVIDENCE/device and $EVIDENCE/restart"
