@@ -9,6 +9,7 @@ Claude Code skills I use to ship and market my own mobile apps. Each skill lives
 | <img src="docs/icons/editorial-store-screenshots.png" width="56" alt=""> | [editorial-store-screenshots](skills/editorial-store-screenshots/SKILL.md) | Turns a plain App Store or Google Play screenshot set into an editorial strip. |
 | <img src="docs/icons/app-promo-video.png" width="56" alt=""> | [app-promo-video](skills/app-promo-video/SKILL.md) | Builds reels, App Store previews and UGC-style ads from real captures, behind a QA gate on the encoded file. |
 | <img src="docs/icons/expo-live-activities.png" width="56" alt=""> | [expo-live-activities](skills/expo-live-activities/SKILL.md) | Adds Live Activities, widgets and an Apple Watch app to an Expo app, and keeps them right across devices. |
+| <img src="docs/icons/agent-qa-flows.png" width="56" alt=""> | [agent-qa-flows](skills/agent-qa-flows/SKILL.md) | Has agents run short QA flows on a real build, with pass conditions that were shown to fail. |
 
 ## How the skills fit together
 
@@ -19,12 +20,13 @@ flowchart LR
     CAP --> ED["editorial-store-screenshots<br/>the store set"]
     CAP --> VID["app-promo-video<br/>reels and app previews"]
     ED -- "headlines and story" --> VID
+    APP <-. "does it still work?" .-> QA["agent-qa-flows<br/>checks before a release"]
 ```
 
 Three skills run in order on marketing work: capture the app, build the screenshot set, cut the video. Both the set
-and the video use the same captures, so a screen looks the same on the listing and in the ad. The fourth skill sits
-on the build side: it is about the app itself, and what it builds (a Lock Screen card, a widget) is often what the
-other three end up showing.
+and the video use the same captures, so a screen looks the same on the listing and in the ad. The other two
+are about the app itself. What `expo-live-activities` builds (a Lock Screen card, a widget) is often what the
+marketing skills end up showing. `agent-qa-flows` checks a build before a release.
 
 ## store-capture
 
@@ -155,6 +157,30 @@ flowchart LR
 Swift and TypeScript references show the attributes type, the start, renew and end calls, the intent, the Lock Screen
 view and an APNs sender with no dependencies.
 
+## agent-qa-flows
+
+An agent can follow a page of instructions on an emulator and report whether a feature works. It is also quick to
+say PASS: a vague instruction gets a generous reading, and an agent that can see the code explains the bug away. This
+skill covers writing flows whose PASS you can rely on:
+
+1. **Pass conditions that can fail.** "Within 2 minutes of stop time minus the new start time" instead of "the
+   duration looks right", with the wrong value named when you can predict it.
+2. **An app facts file.** Hidden options, sheets that cover a screen and test server limits, so normal behaviour is not
+   reported as a bug.
+3. **Testers who see only the screen.** A new agent for each flow, with no access to the code and no word about what
+   changed. A step they are unsure about is a FAIL.
+4. **The same start every time.** A script clears the app on an Android emulator. It refuses phones and builds it cannot
+   recognise as test builds.
+5. **A planted bug.** Each flow has to fail on a broken build once. Until then it is listed as "not proven".
+
+The template folder has the tester instructions, an app facts file, an example flow and the reset script. Flows are
+plain text in the style of Expo's [QA Swarm](https://docs.expo.dev/agentic-workflows/qa-swarm/), and run locally
+without it.
+
+You need an Android emulator with a staging or development build, and [Maestro](https://maestro.mobile.dev) if a
+flow needs a sign-in. On iOS you need your own reset script. Purchases, push and Google or Apple sign-in still need a
+person with a phone.
+
 ## Install
 
 Pick one.
@@ -166,7 +192,7 @@ Pick one.
 /plugin install mobile-app-skills@mobile-app-skills
 ```
 
-The plugin installs all four skills.
+The plugin installs all five skills.
 
 **skills CLI.** Works with Claude Code and other agents. Name the skills you want:
 
@@ -175,6 +201,7 @@ npx skills add dimeloper/mobile-app-skills --skill store-capture
 npx skills add dimeloper/mobile-app-skills --skill editorial-store-screenshots
 npx skills add dimeloper/mobile-app-skills --skill app-promo-video
 npx skills add dimeloper/mobile-app-skills --skill expo-live-activities
+npx skills add dimeloper/mobile-app-skills --skill agent-qa-flows
 ```
 
 **By hand.** Copy the skill folders into your personal skills:
@@ -186,7 +213,8 @@ cp -R mobile-app-skills/skills/* "$HOME/.claude/skills/"
 ```
 
 Then ask in plain words: "take the store screenshots in every language", "redesign our App Store screenshots",
-"make a 30-second App Store preview", "add a Live Activity for the running timer".
+"make a 30-second App Store preview", "add a Live Activity for the running timer",
+"write QA flows for this app and run them before we release".
 
 ## License
 
