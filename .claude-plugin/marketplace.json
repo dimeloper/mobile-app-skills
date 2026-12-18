@@ -10,14 +10,15 @@
   "plugins": [
     {
       "name": "mobile-app-skills",
-      "description": "Skills for shipping and marketing mobile apps: store captures, editorial App Store and Google Play screenshot sets, promo and app preview video, and Live Activities, widgets and Watch from Expo.",
+      "description": "Skills for shipping and marketing mobile apps: store captures, editorial App Store and Google Play screenshot sets, promo and app preview video, Live Activities, widgets and Watch from Expo, and agent-run QA flows.",
       "source": "./",
       "strict": false,
       "skills": [
         "./skills/store-capture",
         "./skills/editorial-store-screenshots",
         "./skills/app-promo-video",
-        "./skills/expo-live-activities"
+        "./skills/expo-live-activities",
+        "./skills/agent-qa-flows"
       ]
     }
   ]
