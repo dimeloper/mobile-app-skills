@@ -88,7 +88,7 @@ false alarms teach everyone to ignore a FAIL.
 
 Each run starts from the same state, or yesterday's data passes today's flow.
 [template/fresh-lane.sh](template/fresh-lane.sh) clears the app on an Android
-emulator and opens it, with an optional sign-in.
+emulator, opens it and can run a setup flow.
 
 It erases app data, so it refuses anything that is not an emulator, and it
 refuses a build that it cannot recognise as a test build:
@@ -113,11 +113,14 @@ A development build can put its own tools in the tester's way. Handle them befor
 the tester starts, or write them into the app facts:
 
 - A developer menu can open over the first screen after the app is cleared. Close
-  it in the sign-in flow.
-- A floating tools button can cover a button of the app.
+  it in the setup flow.
+- A floating tools button can cover a button of the app. Move it in the setup flow.
 - Opening it from the launcher can start the development tool instead of the app.
   The script writes a `restart` command next to `device` for this.
-- Changing the code while a tester works reloads the app under them.
+- Changing the code while a tester works reloads the app under them, on every
+  device that uses the same dev server.
+- After you plant a bug, the server can send the old code for a moment. Look for
+  the change in the bundle, then restart the app before the tester starts.
 
 If a flow needs a sign-in, use a demo account made for tests, with one account
 per flow that runs at the same time. Keep the password out of the flow, the app

@@ -9,9 +9,10 @@
 # REVERSE_PORTS: ports on this computer that the app reaches as localhost, such as a local
 #   backend: "54321 9000". DEV_PORT is added by itself.
 # OPEN_URL: deep link to open instead of the launcher, e.g. a dev client's URL.
-# LOGIN_FLOW: optional Maestro flow that signs in. It runs after the app was opened, so it
-#   must not use launchApp. It can use ${MAESTRO_QA_EMAIL} and ${MAESTRO_QA_PASSWORD}. Set
-#   QA_EMAIL and QA_PASSWORD_FILE with it.
+# SETUP_FLOW: optional Maestro flow that brings the app to the flow's starting point, such as
+#   closing a developer menu, signing in or adding a record. It runs after the app was
+#   opened, so it must not use launchApp. If it signs in, set QA_EMAIL and QA_PASSWORD_FILE.
+#   The flow reads them as ${MAESTRO_QA_EMAIL} and ${MAESTRO_QA_PASSWORD}.
 set -euo pipefail
 
 APP="${APP:-com.example.myapp}"
@@ -24,7 +25,7 @@ DEV_PORT="${DEV_PORT:-8081}"
 DEV_BUNDLE_URL="${DEV_BUNDLE_URL:-http://localhost:$DEV_PORT/index.bundle?platform=android&dev=true}"
 REVERSE_PORTS="${REVERSE_PORTS:-}"
 OPEN_URL="${OPEN_URL:-}"
-LOGIN_FLOW="${LOGIN_FLOW:-}"
+SETUP_FLOW="${SETUP_FLOW:-}"
 MAESTRO="${MAESTRO_BIN:-maestro}"
 ADB="${ADB:-$(command -v adb || echo "${ANDROID_HOME:-}/platform-tools/adb")}"
 
@@ -65,8 +66,11 @@ if grep -qaF -- "$PRODUCTION_MARKER" "$WORK/bundle"; then
   refuse "the app names the production server."
 fi
 
-# 3. Clear the app, then open it or sign in.
-if [ -n "$LOGIN_FLOW" ]; then
+# 3. Clear the app, open it and run the setup flow.
+if [ -n "$SETUP_FLOW" ]; then
+  [ -f "$SETUP_FLOW" ] || refuse "there is no setup flow at $SETUP_FLOW."
+fi
+if [ -n "$SETUP_FLOW" ] && grep -q MAESTRO_QA_ "$SETUP_FLOW"; then
   MAESTRO_QA_EMAIL="${QA_EMAIL:?Set QA_EMAIL}"
   MAESTRO_QA_PASSWORD="$(head -1 "${QA_PASSWORD_FILE:?Set QA_PASSWORD_FILE}")"
   [ -n "$MAESTRO_QA_PASSWORD" ] || refuse "QA_PASSWORD_FILE is empty."
@@ -88,13 +92,13 @@ if ! device shell "$START" >"$WORK/start" 2>&1 || grep -q '^Error' "$WORK/start"
   cat "$WORK/start" >&2
   exit 1
 fi
-if [ -n "$LOGIN_FLOW" ]; then
+if [ -n "$SETUP_FLOW" ]; then
   # Maestro writes typed text, the password included, into its debug output. That goes to
   # the folder deleted on exit.
   if ! "$MAESTRO" --device "$SERIAL" test --debug-output "$WORK/maestro" --flatten-debug-output \
-    "$LOGIN_FLOW" >"$WORK/login.log" 2>&1; then
+    "$SETUP_FLOW" >"$WORK/setup.log" 2>&1; then
     clear_app # The failed screen can show the password.
-    echo "Sign-in failed. Run the login flow by hand with a throwaway password to see why." >&2
+    echo "The setup flow failed. Run it by hand to see why, with a throwaway password if it signs in." >&2
     exit 1
   fi
 fi
