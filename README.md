@@ -168,18 +168,26 @@ skill covers writing flows whose PASS you can rely on:
 2. **An app facts file.** Hidden options, sheets that cover a screen and test server limits, so normal behaviour is not
    reported as a bug.
 3. **Testers who see only the screen.** A new agent for each flow, with no access to the code and no word about what
-   changed. A step they are unsure about is a FAIL.
+   changed. A step they are unsure about is a FAIL. A test that could not run is BLOCKED, so it is not mistaken for a
+   bug or a pass.
 4. **The same start every time.** A script clears the app on an Android emulator. It refuses phones and builds it cannot
-   recognise as test builds.
+   recognise as test builds, and sets the text size, theme, screen size and language for the run.
 5. **A planted bug.** Each flow has to fail on a broken build once. Until then it is listed as "not proven".
+6. **Counts, not single runs.** A flow that depends on timing runs several times, and one FAIL in four is reported as
+   one in four.
 
-The template folder has the tester instructions, an app facts file, an example flow and the reset script. Flows are
+The template folder has the tester instructions, a brief for reproducing a bug report, an app facts file, an example
+flow and the reset script. Flows are
 plain text in the style of Expo's [QA Swarm](https://docs.expo.dev/agentic-workflows/qa-swarm/), and run locally
 without it.
 
 You need an Android emulator with a staging build, or a development build that calls a test server. If a flow needs a
 sign-in, you also need [Maestro](https://maestro.mobile.dev). On iOS you need your own reset script. Purchases, push and
 Google or Apple sign-in still need a person with a phone.
+
+The phone setups and the brief for reproducing a bug report were inspired by
+[mobile-agent-testers](https://github.com/pierridotite/mobile-agent-testers), which sends personas through an app to
+find what nobody thought to test.
 
 ## Install
 
