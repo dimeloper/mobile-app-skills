@@ -13,6 +13,11 @@
 #   closing a developer menu, signing in or adding a record. It runs after the app was
 #   opened, so it must not use launchApp. If it signs in, set QA_EMAIL and QA_PASSWORD_FILE.
 #   The flow reads them as ${MAESTRO_QA_EMAIL} and ${MAESTRO_QA_PASSWORD}.
+#
+# The phone's setup. Every run sets all four, so nothing is left over from the run before:
+# FONT_SCALE: text size, 1.0 (default) to 2.0.   THEME: light (default) or dark.
+# SCREEN: size and density, e.g. "720x1280 320" for a small phone. Default: the emulator's own.
+# APP_LANGUAGE: language of this app only, e.g. de-DE. Needs Android 13. Default: the phone's.
 set -euo pipefail
 
 APP="${APP:-com.example.myapp}"
@@ -26,6 +31,10 @@ DEV_BUNDLE_URL="${DEV_BUNDLE_URL:-http://localhost:$DEV_PORT/index.bundle?platfo
 REVERSE_PORTS="${REVERSE_PORTS:-}"
 OPEN_URL="${OPEN_URL:-}"
 SETUP_FLOW="${SETUP_FLOW:-}"
+FONT_SCALE="${FONT_SCALE:-1.0}"
+THEME="${THEME:-light}"
+SCREEN="${SCREEN:-}"
+APP_LANGUAGE="${APP_LANGUAGE:-}"
 MAESTRO="${MAESTRO_BIN:-maestro}"
 ADB="${ADB:-$(command -v adb || echo "${ANDROID_HOME:-}/platform-tools/adb")}"
 
@@ -66,7 +75,17 @@ if grep -qaF -- "$PRODUCTION_MARKER" "$WORK/bundle"; then
   refuse "the app names the production server."
 fi
 
-# 3. Clear the app, open it and run the setup flow.
+# 3. Set up the phone, clear the app, open it and run the setup flow.
+[[ "$FONT_SCALE" =~ ^[0-9](\.[0-9]+)?$ ]] || refuse "FONT_SCALE is '$FONT_SCALE', use a number such as 1.3."
+case "$THEME" in
+  light) NIGHT=no ;;
+  dark) NIGHT=yes ;;
+  *) refuse "THEME is '$THEME', use light or dark." ;;
+esac
+[[ -z "$SCREEN" || "$SCREEN" =~ ^[0-9]+x[0-9]+\ [0-9]+$ ]] || refuse "SCREEN is '$SCREEN', use e.g. '720x1280 320'."
+[[ "$APP_LANGUAGE" =~ ^[A-Za-z0-9-]*$ ]] || refuse "APP_LANGUAGE is '$APP_LANGUAGE', use e.g. de-DE."
+SDK="$(device shell getprop ro.build.version.sdk | tr -d '\r')"
+[ -z "$APP_LANGUAGE" ] || [ "$SDK" -ge 33 ] || refuse "APP_LANGUAGE needs Android 13 (API 33), this is API $SDK."
 if [ -n "$SETUP_FLOW" ]; then
   [ -f "$SETUP_FLOW" ] || refuse "there is no setup flow at $SETUP_FLOW."
 fi
@@ -78,6 +97,19 @@ if [ -n "$SETUP_FLOW" ] && grep -q MAESTRO_QA_ "$SETUP_FLOW"; then
 fi
 clear_app() { device shell pm clear "$APP" | grep -q Success || refuse "could not clear $APP."; }
 clear_app
+device shell settings put system font_scale "$FONT_SCALE"
+device shell cmd uimode night "$NIGHT" >/dev/null
+if [ -n "$SCREEN" ]; then
+  device shell wm size "${SCREEN% *}"
+  device shell wm density "${SCREEN#* }"
+else
+  device shell wm size reset
+  device shell wm density reset
+fi
+if [ "$SDK" -ge 33 ]; then
+  device shell "cmd locale set-app-locales '$APP' --locales '$APP_LANGUAGE'"
+fi
+device logcat -b crash -c # A crash log in the evidence is from this run.
 [ "$BUILD" = dev ] && REVERSE_PORTS="$DEV_PORT $REVERSE_PORTS"
 for port in $REVERSE_PORTS; do device reverse "tcp:$port" "tcp:$port" >/dev/null; done
 if [ -n "$OPEN_URL" ]; then
@@ -110,4 +142,5 @@ printf '#!/bin/sh\nexec "%s" -s "%s" "$@"\n' "$ADB" "$SERIAL" >"$EVIDENCE/device
 printf '#!/bin/sh\n"%s" -s "%s" shell am force-stop "%s"\nexec "%s" -s "%s" shell "%s"\n' \
   "$ADB" "$SERIAL" "$APP" "$ADB" "$SERIAL" "$START" >"$EVIDENCE/restart"
 chmod +x "$EVIDENCE/device" "$EVIDENCE/restart"
+echo "Phone: text $FONT_SCALE, $THEME, screen ${SCREEN:-default}, language ${APP_LANGUAGE:-default}"
 echo "Ready: $APP on $SERIAL, commands: $EVIDENCE/device and $EVIDENCE/restart"
